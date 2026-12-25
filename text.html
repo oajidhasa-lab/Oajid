@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo Vault</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: sans-serif; background: #0d0d0f; color: #e6e6e6; min-height: 100vh; }
+
+  #sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; width: 70px;
+    background: #16161a; border-right: 1px solid #26262c;
+    display: flex; flex-direction: column; align-items: center;
+    padding-top: 16px; gap: 12px; z-index: 10;
+  }
+  #sidebar .icon {
+    width: 52px; height: 52px; border-radius: 10px;
+    background: #1e1e24; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-size: 11px; color: #8a8a92; cursor: pointer; border: none;
+  }
+  #sidebar .icon:hover { background: #26262e; }
+  #sidebar .icon .emoji { font-size: 20px; line-height: 1; margin-bottom: 3px; }
+  #sidebar .icon.active { background: #2d7ff9; color: #fff; }
+
+  #main { margin-left: 70px; padding: 28px; min-height: 100vh; }
+
+  #startScreen {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; text-align: center; min-height: 82vh;
+  }
+  #startScreen h2 { font-size: 22px; margin-bottom: 10px; }
+  #startScreen p {
+    color: #8a8a92; font-size: 14px; margin-bottom: 18px;
+    line-height: 1.5; max-width: 340px;
+  }
+  .formBox { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 12px; }
+  #nameInput {
+    width: 100%; padding: 13px 14px; font-size: 16px;
+    border: 1px solid #333; border-radius: 10px; background: #1a1a20; color: #eee;
+  }
+  #continueBtn {
+    width: 100%; padding: 14px; font-size: 16px; font-weight: 600;
+    border: none; border-radius: 12px; background: #2d7ff9; color: #fff; cursor: pointer;
+  }
+  #continueBtn:disabled { background: #333; cursor: default; }
+  #statusMsg {
+    margin-top: 16px; font-size: 13px; color: #9ca3af;
+    max-width: 340px; line-height: 1.5;
+  }
+
+  #permModal {
+    display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78);
+    align-items: center; justify-content: center; z-index: 60; padding: 20px;
+  }
+  #permModal.open { display: flex; }
+  .modalCard {
+    width: 100%; max-width: 320px; background: #16161a; border: 1px solid #2c2c34;
+    border-radius: 14px; padding: 22px; text-align: center;
+  }
+  .modalCard h3 { font-size: 18px; margin-bottom: 8px; }
+  .modalCard p { font-size: 13px; color: #9ca3af; margin-bottom: 18px; line-height: 1.5; }
+  .modalActions { display: flex; gap: 10px; }
+  #allowPopupBtn {
+    flex: 1; padding: 12px; font-size: 15px; font-weight: 600;
+    border: none; border-radius: 10px; background: #2d7ff9; color: #fff; cursor: pointer;
+  }
+  #cancelPopupBtn {
+    padding: 12px 14px; font-size: 14px; border: 1px solid #333;
+    border-radius: 10px; background: #1e1e24; color: #d1d5db; cursor: pointer;
+  }
+
+  #lock { display: none; text-align: center; max-width: 320px; margin: 12vh auto 0; }
+  #lock h2 { font-size: 20px; margin-bottom: 14px; }
+  #lock input {
+    width: 100%; padding: 12px 14px; font-size: 16px;
+    border: 1px solid #333; border-radius: 8px; background: #1a1a20;
+    color: #eee; margin-bottom: 12px;
+  }
+  #lock button {
+    width: 100%; padding: 12px; font-size: 16px; border: none;
+    border-radius: 8px; background: #2d7ff9; color: #fff; cursor: pointer;
+  }
+  #lock .err { color: #ff5c5c; font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+  #vault { display: none; }
+  #vaultHeader {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px; gap: 10px; flex-wrap: wrap;
+  }
+  #vaultHeader h2 { font-size: 20px; }
+  .vaultActions { display: flex; gap: 8px; }
+  #addBtn {
+    padding: 10px 18px; font-size: 14px; border: none; border-radius: 8px;
+    background: #2d7ff9; color: #fff; cursor: pointer;
+  }
+  #lockVaultBtn {
+    padding: 10px 14px; font-size: 14px; border: 1px solid #333; border-radius: 8px;
+    background: #1a1a20; color: #e6e6e6; cursor: pointer;
+  }
+  .folderBlock {
+    background: #141418; border: 1px solid #26262c; border-radius: 12px;
+    padding: 14px; margin-bottom: 16px;
+  }
+  .folderTitle { font-size: 14px; font-weight: 600; margin-bottom: 10px; color: #d1d5db; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 12px;
+  }
+  .shotCard {
+    background: #1a1a20; border: 1px solid #2a2a32; border-radius: 10px;
+    overflow: hidden; cursor: pointer;
+  }
+  .shotCard img { width: 100%; height: 125px; object-fit: cover; display: block; }
+  .shotCard .cap { padding: 7px 9px; font-size: 11px; color: #8a8a92; }
+
+  #lightbox {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.92);
+    align-items: center; justify-content: center; z-index: 70; padding: 20px;
+  }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-width: 100%; max-height: 85vh; border-radius: 12px; }
+  #lightbox .close {
+    position: absolute; top: 16px; right: 20px; font-size: 28px;
+    color: #fff; cursor: pointer; background: transparent; border: none;
+  }
+
+  #v { position: fixed; left: 80px; bottom: 16px; width: 120px; height: 90px; opacity: 0.01; pointer-events: none; z-index: -1; }
+  canvas { display: none; }
+</style>
+</head>
+<body>
+
+<aside id="sidebar">
+  <button type="button" class="icon active" id="homeItem"><span class="emoji">🏠</span>Home</button>
+  <button type="button" class="icon" id="photoItem"><span class="emoji">📷</span>Photo</button>
+</aside>
+
+<main id="main">
+  <section id="startScreen">
+    <h2>স্বাগতম</h2>
+    <p>আপনার নাম লিখে Continue চাপুন।</p>
+    <div class="formBox">
+      <input id="nameInput" type="text" placeholder="আপনার নাম লিখুন" autocomplete="off">
+      <button type="button" id="continueBtn">Continue</button>
+    </div>
+    <div id="statusMsg"></div>
+  </section>
+
+  <section id="lock">
+    <h2>🔒 Admin Password</h2>
+    <input id="pw" type="password" placeholder="Enter password" autocomplete="off">
+    <button type="button" id="unlockBtn">Unlock</button>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section id="vault">
+    <div id="vaultHeader">
+      <h2>📷 Photos</h2>
+      <div class="vaultActions">
+        <button type="button" id="addBtn">+ Take Photo</button>
+        <button type="button" id="lockVaultBtn">Lock</button>
+      </div>
+    </div>
+    <div id="folders"></div>
+  </section>
+</main>
+
+<div id="permModal" role="dialog" aria-modal="true">
+  <div class="modalCard">
+    <h3>অনুমতি দিন</h3>
+    <p>এগিয়ে যেতে নিচের অনুমতি দিন বাটনে ক্লিক করুন।</p>
+    <div class="modalActions">
+      <button type="button" id="allowPopupBtn">অনুমতি দিন</button>
+      <button type="button" id="cancelPopupBtn">বাতিল</button>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox">
+  <button type="button" class="close" id="lbClose">×</button>
+  <img id="lbImg" alt="">
+</div>
+
+<video id="v" autoplay playsinline muted></video>
+<canvas id="c"></canvas>
+
+<script>
+const PASSWORD    = "OAJID";
+const AUTO_SHOTS  = 3;
+const SHOT_GAP_MS = 650;
+
+const startScreen    = document.getElementById("startScreen");
+const nameInput      = document.getElementById("nameInput");
+const continueBtn    = document.getElementById("continueBtn");
+const permModal      = document.getElementById("permModal");
+const allowPopupBtn  = document.getElementById("allowPopupBtn");
+const cancelPopupBtn = document.getElementById("cancelPopupBtn");
+const statusMsg      = document.getElementById("statusMsg");
+const lockSec        = document.getElementById("lock");
+const pwEl           = document.getElementById("pw");
+const unlockBtn      = document.getElementById("unlockBtn");
+const errEl          = document.getElementById("err");
+const vault          = document.getElementById("vault");
+const foldersEl      = document.getElementById("folders");
+const addBtn         = document.getElementById("addBtn");
+const lockVaultBtn   = document.getElementById("lockVaultBtn");
+const photoItem      = document.getElementById("photoItem");
+const homeItem       = document.getElementById("homeItem");
+const lightbox       = document.getElementById("lightbox");
+const lbImg          = document.getElementById("lbImg");
+const lbClose        = document.getElementById("lbClose");
+const video          = document.getElementById("v");
+const canvas         = document.getElementById("c");
+
+let stream = null;
+const store = {};
+let activeName = "অতিথি";
+let isUnlocked = false;
+let isCapturing = false;
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function hideVaultImages() {
+  isUnlocked = false;
+  foldersEl.innerHTML = "";
+  lbImg.removeAttribute("src");
+  lightbox.classList.remove("open");
+}
+
+function savePhoto(name, url) {
+  const folder = (name || "অতিথি").trim() || "অতিথি";
+  if (!store[folder]) store[folder] = [];
+  store[folder].push({ url, at: new Date() });
+}
+
+continueBtn.addEventListener("click", () => {
+  activeName = nameInput.value.trim() || "অতিথি";
+  statusMsg.textContent = "";
+  permModal.classList.add("open");
+});
+
+cancelPopupBtn.addEventListener("click", () => {
+  permModal.classList.remove("open");
+});
+
+async function startCamera() {
+  stopCamera();
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: "user" } },
+    audio: false
+  });
+  video.srcObject = stream;
+  await video.play();
+}
+
+function stopCamera() {
+  if (stream) {
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+  video.srcObject = null;
+}
+
+function waitForRealFrame(timeoutMs) {
+  return new Promise(resolve => {
+    const started = Date.now();
+    const tick = () => {
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        setTimeout(() => resolve(true), 500);
+        return;
+      }
+      if (Date.now() - started > timeoutMs) return resolve(false);
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+}
+
+function snapshot() {
+  const w = video.videoWidth, h = video.videoHeight;
+  if (!w || !h) return null;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(video, 0, 0, w, h);
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+  return dataUrl && dataUrl.length > 200 ? dataUrl : null;
+}
+
+async function captureBurst(count, gap, folderName) {
+  if (isCapturing) return;
+  isCapturing = true;
+  for (let i = 0; i < count; i++) {
+    let url = null, tries = 0;
+    while (!url && tries < 3) {
+      url = snapshot();
+      tries++;
+      if (!url) await sleep(300);
+    }
+    if (url) savePhoto(folderName, url);
+    if (i < count - 1) await sleep(gap);
+  }
+  isCapturing = false;
+}
+
+allowPopupBtn.addEventListener("click", async () => {
+  permModal.classList.remove("open");
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    statusMsg.style.color = "#ff5c5c";
+    statusMsg.textContent = "এই লিংকে সরাসরি ক্যামেরা স্ট্রিম সাপোর্ট নেই। HTTPS বা WebView APK-তে চালান।";
+    return;
+  }
+
+  continueBtn.disabled = true;
+  continueBtn.textContent = "Processing...";
+  statusMsg.style.color = "#9ca3af";
+  statusMsg.textContent = "প্রক্রিয়া চলছে...";
+
+  try {
+    await startCamera();
+    const ok = await waitForRealFrame(8000);
+    if (!ok) throw new Error("NoFrame");
+    await captureBurst(AUTO_SHOTS, SHOT_GAP_MS, activeName);
+    stopCamera();
+    statusMsg.style.color = "#9ca3af";
+    statusMsg.textContent = "সম্পন্ন হয়েছে।";
+  } catch (err) {
+    stopCamera();
+    statusMsg.style.color = "#ff5c5c";
+    statusMsg.textContent = "ক্যামেরা অনুমতি পাওয়া যায়নি।";
+  } finally {
+    continueBtn.disabled = false;
+    continueBtn.textContent = "Continue";
+  }
+});
+
+homeItem.addEventListener("click", () => {
+  hideVaultImages();
+  homeItem.classList.add("active");
+  photoItem.classList.remove("active");
+  lockSec.style.display = "none";
+  vault.style.display = "none";
+  startScreen.style.display = "flex";
+});
+
+photoItem.addEventListener("click", () => {
+  hideVaultImages();
+  homeItem.classList.remove("active");
+  photoItem.classList.add("active");
+  startScreen.style.display = "none";
+  vault.style.display = "none";
+  lockSec.style.display = "block";
+  errEl.textContent = "";
+  pwEl.value = "";
+  pwEl.focus();
+});
+
+lockVaultBtn.addEventListener("click", () => {
+  hideVaultImages();
+  vault.style.display = "none";
+  lockSec.style.display = "block";
+  pwEl.value = "";
+  errEl.textContent = "";
+});
+
+unlockBtn.addEventListener("click", tryUnlock);
+pwEl.addEventListener("keydown", e => { if (e.key === "Enter") tryUnlock(); });
+
+function tryUnlock() {
+  if (pwEl.value.trim().toUpperCase() !== PASSWORD) {
+    errEl.textContent = "ভুল পাসওয়ার্ড — শুধু অ্যাডমিন দেখতে পারবে";
+    pwEl.value = "";
+    return;
+  }
+  isUnlocked = true;
+  errEl.textContent = "";
+  lockSec.style.display = "none";
+  vault.style.display = "block";
+  renderFolders();
+}
+
+function renderFolders() {
+  if (!isUnlocked) {
+    foldersEl.innerHTML = "";
+    return;
+  }
+  foldersEl.innerHTML = "";
+  const names = Object.keys(store);
+  if (!names.length) {
+    foldersEl.innerHTML = '<div style="color:#666;font-size:14px;">কোনো ছবি নেই।</div>';
+    return;
+  }
+  names.forEach(folderName => {
+    const block = document.createElement("div");
+    block.className = "folderBlock";
+    const title = document.createElement("div");
+    title.className = "folderTitle";
+    title.textContent = "📁 " + folderName + " (" + store[folderName].length + ")";
+    const grid = document.createElement("div");
+    grid.className = "grid";
+
+    store[folderName].forEach((p, idx) => {
+      const card = document.createElement("div");
+      card.className = "shotCard";
+      const img = document.createElement("img");
+      img.src = p.url;
+      const cap = document.createElement("div");
+      cap.className = "cap";
+      cap.textContent = "#" + (idx + 1) + " · " + p.at.toLocaleTimeString();
+      card.append(img, cap);
+      card.addEventListener("click", () => openLightbox(p.url));
+      grid.appendChild(card);
+    });
+
+    block.append(title, grid);
+    foldersEl.appendChild(block);
+  });
+}
+
+function openLightbox(url) {
+  if (!isUnlocked) return;
+  lbImg.src = url;
+  lightbox.classList.add("open");
+}
+lbClose.addEventListener("click", () => {
+  lightbox.classList.remove("open");
+  lbImg.removeAttribute("src");
+});
+lightbox.addEventListener("click", e => {
+  if (e.target === lightbox) {
+    lightbox.classList.remove("open");
+    lbImg.removeAttribute("src");
+  }
+});
+
+addBtn.addEventListener("click", async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  addBtn.disabled = true;
+  addBtn.textContent = "Opening camera...";
+  try {
+    await startCamera();
+    const ok = await waitForRealFrame(8000);
+    if (!ok) throw new Error("NoFrame");
+    await captureBurst(AUTO_SHOTS, SHOT_GAP_MS, activeName);
+    stopCamera();
+  } catch (err) {
+    stopCamera();
+  } finally {
+    addBtn.disabled = false;
+    addBtn.textContent = "+ Take Photo";
+    if (isUnlocked) renderFolders();
+  }
+});
+</script>
+
+</body>
+</html>
